@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Http\Resources\ScheduleItemResource;
 use App\Models\Attraction;
 use App\Models\ScheduleItem;
-use App\Models\Trip;
 use Illuminate\Http\Request;
 
 class ScheduleItemController extends Controller
@@ -30,7 +29,7 @@ class ScheduleItemController extends Controller
 
         $attraction = Attraction::find($validated['attractionId']);
 
-        $trip = Trip::find($validated['tripId']);
+        $trip = $request->user()->trips()->findOrFail($validated['tripId']);
 
         $schedule_item = ScheduleItem::create([
             'attraction_id' => $attraction->id,
@@ -59,15 +58,15 @@ class ScheduleItemController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $schedule_item = ScheduleItem::findOrFail($id);
+        $schedule_item = $request->user()->schedule_items()->findOrFail($id);
         $schedule_item->delete();
         return new ScheduleItemResource($schedule_item);
     }
 
-    public function getForTrip(string $trip_id) {
-        $schedule_items = ScheduleItem::where('trip_id', $trip_id)->get();
+    public function getForTrip(Request $request, string $trip_id) {
+        $schedule_items = $request->user()->trips()->findOrFail($trip_id)->schedule_items;
 
         return ScheduleItemResource::collection($schedule_items);
     }

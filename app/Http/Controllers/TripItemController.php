@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\TripItemResource;
-use App\Models\TripItem;
 use Illuminate\Http\Request;
 
 class TripItemController extends Controller
@@ -29,12 +28,13 @@ class TripItemController extends Controller
             'tripId' => 'required',
         ]);
 
-        $trip_item = TripItem::create([
+        $trip = $request->user()->trips()->findOrFail($validated['tripId']);
+
+        $trip_item = $trip->trip_items()->create([
             'overlap' => $validated['overlap'],
             'start' => $validated['start'],
             'end' => $validated['end'],
             'attraction_id' => $validated['attractionId'],
-            'trip_id' => $validated['tripId']
         ]);
 
         return new TripItemResource($trip_item);
@@ -58,7 +58,7 @@ class TripItemController extends Controller
             'end' => 'required',
         ]);
 
-        $trip_item = TripItem::findOrFail($id);
+        $trip_item = $request->user()->trip_items()->findOrFail($id);
 
         $trip_item->start = $validated['start'];
         $trip_item->end = $validated['end'];
@@ -71,15 +71,15 @@ class TripItemController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $trip_item = TripItem::findOrFail($id);
+        $trip_item = $request->user()->trip_items()->findOrFail($id);
         $trip_item->delete();
         return new TripItemResource($trip_item);
     }
 
-    public function getForTrip(string $trip_id) {
-        $trip_items = TripItem::where('trip_id', $trip_id)->get();
+    public function getForTrip(Request $request, string $trip_id) {
+        $trip_items = $request->user()->trips()->findOrFail($trip_id)->trip_items;
 
         return TripItemResource::collection($trip_items);
     }

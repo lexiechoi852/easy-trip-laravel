@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\TripResource;
-use App\Models\Trip;
 use Illuminate\Http\Request;
 
 class TripController extends Controller
@@ -11,10 +10,9 @@ class TripController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $trips = Trip::with('trip_items.attractions')->get();
-        return TripResource::collection($trips);
+        return TripResource::collection($request->user()->trips);
     }
 
     /**
@@ -27,15 +25,13 @@ class TripController extends Controller
             'city' => 'required',
             'startDate' => 'required',
             'endDate' => 'required',
-            'userId' => 'required',
         ]);
 
-        $trip = Trip::create([
+        $trip = $request->user()->trips()->create([
             'name' => $validated['name'],
             'city' => $validated['city'],
             'start_date' => $validated['startDate'],
             'end_date' => $validated['endDate'],
-            'user_id' => $validated['userId']
         ]);
 
         return new TripResource($trip);
@@ -44,10 +40,9 @@ class TripController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $trip = Trip::with('trip_items.attractions')->find($id);
-        return new TripResource($trip);
+        return new TripResource($request->user()->trips()->findOrFail($id));
     }
 
     /**
@@ -66,9 +61,9 @@ class TripController extends Controller
         //
     }
 
-    public function getForUser(string $user_id) {
-        $trips = Trip::where('user_id', $user_id)->get();
+    public function getForUser(Request $request, string $user_id) {
+        abort_unless($user_id === (string) $request->user()->id, 404);
 
-        return TripResource::collection($trips);
+        return $this->index($request);
     }
 }

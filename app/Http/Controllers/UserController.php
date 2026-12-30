@@ -6,12 +6,17 @@ use App\Http\Resources\UserResource;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
+    private const MAX_LOGIN_ATTEMPTS = 5;
+
     /**
      * Display a listing of the resource.
      */
@@ -28,7 +33,7 @@ class UserController extends Controller
         $validated = $this->validate($request, [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-            'password' => ['required', 'string']
+            'password' => ['required', 'string', 'min:8']
         ]);
 
         $user = User::create([
@@ -71,14 +76,23 @@ class UserController extends Controller
             'password' => ['required', 'string']
         ]);
 
+        $throttle_key = 'login:' . Str::lower($validated['email']) . '|' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttle_key, self::MAX_LOGIN_ATTEMPTS)) {
+            throw new ThrottleRequestsException('Too many login attempts. Please try again in a minute.');
+        }
+
         $user = User::where('email', $validated['email'])->first();
 
         if (!$user || !Hash::check($validated['password'], $user->password)) {
+            RateLimiter::hit($throttle_key);
 
             throw ValidationException::withMessages([
                 'message' => ['The provided credentials are incorrect.'],
             ]);
         }
+
+        RateLimiter::clear($throttle_key);
 
         $token = $user->createToken('authToken')->plainTextToken;
 
