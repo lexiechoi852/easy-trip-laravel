@@ -1,0 +1,76 @@
+<?php
+
+use App\Models\User;
+
+function attemptLogin(string $email, string $password, string $forwardedFor = '203.0.113.1')
+{
+    return test()->postJson(
+        '/api/login',
+        ['email' => $email, 'password' => $password],
+        ['X-Forwarded-For' => $forwardedFor],
+    );
+}
+
+beforeEach(function () {
+    $this->user = User::factory()->create(['email' => 'sam@example.test']);
+});
+
+it('requires at least 8 characters for a new password', function () {
+    $signup = fn (string $password) => $this->postJson('/api/signup', [
+        'name' => 'Kim',
+        'email' => 'kim@example.test',
+        'password' => $password,
+    ]);
+
+    $signup('1234567')->assertUnprocessable()->assertJsonValidationErrors('password');
+    $signup('12345678')->assertCreated();
+});
+
+it('blocks login after 5 wrong passwords, even with the right one', function () {
+    foreach (range(1, 5) as $_) {
+        attemptLogin('sam@example.test', 'wrong')->assertUnprocessable();
+    }
+
+    attemptLogin('sam@example.test', 'password')->assertTooManyRequests();
+    attemptLogin('SAM@example.test', 'password')->assertTooManyRequests();
+
+    $this->travel(61)->seconds();
+    attemptLogin('sam@example.test', 'password')->assertOk();
+});
+
+it('does not lock out visitors at other addresses', function () {
+    foreach (range(1, 6) as $_) {
+        attemptLogin('sam@example.test', 'wrong', '203.0.113.1');
+    }
+
+    attemptLogin('sam@example.test', 'password', '198.51.100.7')->assertOk();
+});
+
+it('cannot be bypassed by forging the forwarded address', function () {
+    foreach (range(1, 5) as $i) {
+        attemptLogin('sam@example.test', 'wrong', "10.0.0.{$i}, 203.0.113.1")->assertUnprocessable();
+    }
+
+    attemptLogin('sam@example.test', 'wrong', '10.0.0.99, 203.0.113.1')->assertTooManyRequests();
+});
+
+it('forgets wrong passwords after a successful login', function () {
+    foreach (range(1, 4) as $_) {
+        attemptLogin('sam@example.test', 'wrong');
+    }
+    attemptLogin('sam@example.test', 'password')->assertOk();
+
+    attemptLogin('sam@example.test', 'wrong')->assertUnprocessable();
+    attemptLogin('sam@example.test', 'password')->assertOk();
+});
+
+it('expires login tokens after 7 days', function () {
+    $token = attemptLogin('sam@example.test', 'password')->json('accessToken');
+
+    $this->travel(6)->days();
+    $this->withToken($token)->getJson('/api/user')->assertOk();
+
+    $this->app['auth']->forgetGuards();
+    $this->travel(2)->days();
+    $this->withToken($token)->getJson('/api/user')->assertUnauthorized();
+});
