@@ -5,6 +5,7 @@ use App\Models\ScheduleItem;
 use App\Models\Trip;
 use App\Models\TripItem;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 
 beforeEach(function () {
     $this->owner = User::factory()->create();
@@ -103,7 +104,7 @@ describe('another user', function () {
             'end' => '2027-01-11 10:00:00',
         ])->assertNotFound();
 
-        expect($this->tripItem->fresh()->start)->toBe('2027-01-10 15:00:00');
+        expect(Carbon::parse($this->tripItem->fresh()->start)->toDateTimeString())->toBe('2027-01-10 15:00:00');
     });
 
     it('cannot delete items', function () {

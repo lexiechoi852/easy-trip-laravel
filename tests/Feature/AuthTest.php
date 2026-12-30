@@ -74,3 +74,31 @@ it('expires login tokens after 7 days', function () {
     $this->travel(2)->days();
     $this->withToken($token)->getJson('/api/user')->assertUnauthorized();
 });
+
+it('signs up, logs in and logs out', function () {
+    $details = ['email' => 'kim@example.test', 'password' => 'long-enough'];
+
+    $this->postJson('/api/signup', [...$details, 'name' => 'Kim'])
+        ->assertCreated()
+        ->assertJsonPath('data.email', 'kim@example.test')
+        ->assertJsonMissingPath('data.password');
+
+    $token = $this->postJson('/api/login', $details)
+        ->assertOk()
+        ->assertJsonPath('user.name', 'Kim')
+        ->json('accessToken');
+
+    $this->withToken($token)->getJson('/api/user')->assertOk()->assertJsonMissingPath('password');
+    $this->withToken($token)->postJson('/api/logout')->assertOk();
+
+    $this->app['auth']->forgetGuards();
+    $this->withToken($token)->getJson('/api/user')->assertUnauthorized();
+});
+
+it('refuses a second account with the same email', function () {
+    $this->postJson('/api/signup', [
+        'name' => 'Sam again',
+        'email' => 'sam@example.test',
+        'password' => 'long-enough',
+    ])->assertUnprocessable()->assertJsonValidationErrors('email');
+});
