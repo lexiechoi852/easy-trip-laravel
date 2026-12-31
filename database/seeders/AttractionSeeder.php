@@ -21,7 +21,7 @@ class AttractionSeeder extends Seeder
             'latitude' => 43.66771,
             'longitude' => -79.394777,
             'image' => 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/Royal_Ontario_Museum_in_Fall_2021.jpg/1920px-Royal_Ontario_Museum_in_Fall_2021.jpg',
-            'url' => 'www.rom.on.ca',
+            'url' => 'https://www.rom.on.ca',
             'country_code' => '1',
             'telephone' => '4165868000',
             'city' => 'Toronto'
@@ -35,8 +35,8 @@ class AttractionSeeder extends Seeder
             'place_id' => 'ChIJmzrzi9Y0K4gRgXUc3sTY7RU',
             'latitude' => 43.642566,
             'longitude' => -79.387057,
-            'image' => 'https://www.cntower.ca/sites/default/files/styles/twitter_large_image/public/images/explore-cn-tower%20.jpg.webp?itok=-Jy7_r4f',
-            'url' => 'www.cntower.ca',
+            'image' => 'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8a/Toronto_Skyline_March_2023_35.jpg/1920px-Toronto_Skyline_March_2023_35.jpg',
+            'url' => 'https://www.cntower.ca',
             'country_code' => '1',
             'telephone' => '4168686937',
             'city' => 'Toronto'
@@ -81,9 +81,9 @@ class AttractionSeeder extends Seeder
             'latitude' => 43.653607,
             'longitude' => -79.392512,
             'image' => 'https://upload.wikimedia.org/wikipedia/commons/2/2e/Staircase_at_Gehry_AGO_Art_Gallery_of_Ontario_Toronto_CA_1981_%284026151746%29.jpg',
-            'url' => 'https://www.ripleyaquariums.com/canada',
+            'url' => 'https://ago.ca',
             'country_code' => '1',
-            'telephone' => '6473513474',
+            'telephone' => '4169796648',
             'city' => 'Toronto'
         ]);
 
@@ -96,9 +96,9 @@ class AttractionSeeder extends Seeder
             'latitude' => 43.642179,
             'longitude' => -79.386602,
             'image' => 'https://upload.wikimedia.org/wikipedia/commons/4/47/Ripley%27s_Aquarium_of_Canada%2C_Toronto%2C_Ontario.jpg',
-            'url' => 'https://ago.ca',
+            'url' => 'https://www.ripleys.com/attractions/ripleys-aquarium-of-canada',
             'country_code' => '1',
-            'telephone' => '4169796648',
+            'telephone' => '6473513474',
             'city' => 'Toronto'
         ]);
     }
