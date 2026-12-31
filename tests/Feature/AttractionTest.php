@@ -5,6 +5,7 @@ use Database\Seeders\DatabaseSeeder;
 
 it('lists the seeded attractions with their own details', function () {
     $this->seed(DatabaseSeeder::class);
+    $this->seed(DatabaseSeeder::class);
 
     $attractions = $this->actingAs(User::factory()->create(), 'sanctum')
         ->getJson('/api/attractions')

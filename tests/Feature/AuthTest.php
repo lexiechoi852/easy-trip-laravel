@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 function attemptLogin(string $email, string $password, string $forwardedFor = '203.0.113.1')
 {
@@ -36,6 +38,28 @@ it('blocks login after 5 wrong passwords, even with the right one', function () 
 
     $this->travel(61)->seconds();
     attemptLogin('sam@example.test', 'password')->assertOk();
+});
+
+it('counts wrong passwords across copies of the API', function () {
+    foreach (range(1, 5) as $_) {
+        attemptLogin('sam@example.test', 'wrong');
+        Cache::store('array')->flush();
+        Cache::store('file')->flush();
+    }
+
+    attemptLogin('sam@example.test', 'password')->assertTooManyRequests();
+});
+
+it('logs out one device without ending the others', function () {
+    $phone = attemptLogin('sam@example.test', 'password')->json('accessToken');
+    $laptop = attemptLogin('sam@example.test', 'password')->json('accessToken');
+
+    $this->withToken($phone)->postJson('/api/logout')->assertOk();
+
+    Auth::forgetGuards();
+    $this->withToken($phone)->getJson('/api/user')->assertUnauthorized();
+    Auth::forgetGuards();
+    $this->withToken($laptop)->getJson('/api/user')->assertOk();
 });
 
 it('does not lock out visitors at other addresses', function () {
