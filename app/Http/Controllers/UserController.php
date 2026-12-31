@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\UserResource;
 use App\Models\User;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -76,23 +76,25 @@ class UserController extends Controller
             'password' => ['required', 'string']
         ]);
 
-        $throttle_key = 'login:' . Str::lower($validated['email']) . '|' . $request->ip();
+        // Every copy of the API must share these counts, so they live in the database.
+        $limiter = new RateLimiter(Cache::store('database'));
+        $throttle_key = 'login:' . sha1(Str::lower($validated['email']) . '|' . $request->ip());
 
-        if (RateLimiter::tooManyAttempts($throttle_key, self::MAX_LOGIN_ATTEMPTS)) {
+        if ($limiter->tooManyAttempts($throttle_key, self::MAX_LOGIN_ATTEMPTS)) {
             throw new ThrottleRequestsException('Too many login attempts. Please try again in a minute.');
         }
 
         $user = User::where('email', $validated['email'])->first();
 
         if (!$user || !Hash::check($validated['password'], $user->password)) {
-            RateLimiter::hit($throttle_key);
+            $limiter->hit($throttle_key);
 
             throw ValidationException::withMessages([
                 'message' => ['The provided credentials are incorrect.'],
             ]);
         }
 
-        RateLimiter::clear($throttle_key);
+        $limiter->clear($throttle_key);
 
         $token = $user->createToken('authToken')->plainTextToken;
 
@@ -103,9 +105,11 @@ class UserController extends Controller
             'message' => 'Login successful',
         ], Response::HTTP_OK);
     }
-    public function logout()
+
+    public function logout(Request $request)
     {
-        Auth::user()->tokens()->delete();
+        $request->user()->currentAccessToken()->delete();
+
         return response()->json([
             'message' => 'Logged out successfully',
         ]);
