@@ -126,3 +126,44 @@ it('refuses a second account with the same email', function () {
         'password' => 'long-enough',
     ])->assertUnprocessable()->assertJsonValidationErrors('email');
 });
+
+describe('through the website', function () {
+    beforeEach(fn () => config(['services.website.secret' => 'shared-secret']));
+
+    $attempt = fn (string $password, string $visitor, string $secret = 'shared-secret') => test()->postJson(
+        '/api/login',
+        ['email' => 'sam@example.test', 'password' => $password],
+        ['X-Forwarded-For' => '192.0.2.50', 'X-Visitor-Ip' => $visitor, 'X-Website-Secret' => $secret],
+    );
+
+    it('counts wrong passwords for each visitor', function () use ($attempt) {
+        foreach (range(1, 5) as $_) {
+            $attempt('wrong', '203.0.113.1')->assertUnprocessable();
+        }
+
+        $attempt('password', '203.0.113.1')->assertTooManyRequests();
+        $attempt('password', '198.51.100.7')->assertOk();
+    });
+
+    it('ignores visitor addresses sent without the right secret', function (?string $configured, string $sent) use ($attempt) {
+        config(['services.website.secret' => $configured]);
+
+        foreach (range(1, 5) as $i) {
+            $attempt('wrong', "203.0.113.{$i}", $sent)->assertUnprocessable();
+        }
+
+        $attempt('password', '203.0.113.99', $sent)->assertTooManyRequests();
+    })->with([
+        'wrong secret' => ['shared-secret', 'guess'],
+        'no secret sent' => ['shared-secret', ''],
+        'no secret set up' => [null, ''],
+    ]);
+
+    it('ignores a visitor address that is not an address', function () use ($attempt) {
+        foreach (range(1, 5) as $i) {
+            $attempt('wrong', "not-an-address-{$i}")->assertUnprocessable();
+        }
+
+        $attempt('password', 'not-an-address-6')->assertTooManyRequests();
+    });
+});

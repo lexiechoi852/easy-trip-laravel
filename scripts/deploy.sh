@@ -2,6 +2,7 @@
 # Deploys the API to Google Cloud Run with limits that keep the cost near zero.
 #
 #   scripts/deploy.sh setup    once: secrets, access, clean-up of old versions, budget email
+#   scripts/deploy.sh link     once: make the secret that the website uses, and copy it
 #   scripts/deploy.sh release  each time: build, migrate the database, start the new version
 #   scripts/deploy.sh seed     once, for a new database: add the starter attractions
 #
@@ -38,6 +39,12 @@ save_secret() {
     gcloud secrets create "$1" --replication-policy=automatic --data-file=-
 }
 
+allow_reading() {
+    gcloud secrets add-iam-policy-binding "$1" \
+        --member="serviceAccount:$RUNNER" \
+        --role=roles/secretmanager.secretAccessor >/dev/null
+}
+
 setup() {
     confirm "This will, in project $PROJECT:
   1. turn on Secret Manager and the budget service
@@ -60,11 +67,8 @@ setup() {
     printf '%s' "$password" | save_secret DB_PASSWORD
     unset password
 
-    for secret in APP_KEY DB_PASSWORD; do
-        gcloud secrets add-iam-policy-binding "$secret" \
-            --member="serviceAccount:$RUNNER" \
-            --role=roles/secretmanager.secretAccessor >/dev/null
-    done
+    allow_reading APP_KEY
+    allow_reading DB_PASSWORD
 
     policy=$(mktemp)
     trap 'rm -f "$policy"' EXIT
@@ -89,6 +93,19 @@ JSON
     echo "Setup is done. The API is not running yet."
 }
 
+link() {
+    confirm "This will, in project $PROJECT:
+  1. store a new random secret named WEBSITE_SECRET, or keep the one that exists
+  2. let the API read it
+  3. copy it to your clipboard, without showing it"
+
+    openssl rand -hex 32 | tr -d '\n' | save_secret WEBSITE_SECRET
+    allow_reading WEBSITE_SECRET
+    gcloud secrets versions access latest --secret=WEBSITE_SECRET | pbcopy
+
+    echo "Copied. In Vercel, add it as WEBSITE_SECRET for Production, marked as sensitive."
+}
+
 # Fills settings with what every copy of the API needs to start.
 load_settings() {
     : "${DB_HOST:?Set DB_HOST first}" "${DB_DATABASE:?Set DB_DATABASE first}" "${DB_USERNAME:?Set DB_USERNAME first}"
@@ -101,7 +118,7 @@ load_settings() {
         --region="$REGION"
         --service-account="$RUNNER"
         --set-env-vars="$variables"
-        --set-secrets=APP_KEY=APP_KEY:latest,DB_PASSWORD=DB_PASSWORD:latest
+        --set-secrets=APP_KEY=APP_KEY:latest,DB_PASSWORD=DB_PASSWORD:latest,WEBSITE_SECRET=WEBSITE_SECRET:latest
         --cpu=1
         --memory=512Mi
     )
@@ -116,6 +133,7 @@ run_job() {
 release() {
     load_settings
     [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first."; exit 1; }
+    gcloud secrets describe WEBSITE_SECRET >/dev/null 2>&1 || { echo "Run scripts/deploy.sh link first."; exit 1; }
     image="$REPOSITORY/laravel:$(git rev-parse --short HEAD)"
 
     confirm "This will:
@@ -144,6 +162,6 @@ It changes nothing if the database already has attractions."
 }
 
 case "${1:-}" in
-    setup | release | seed) "$1" ;;
-    *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    setup | link | release | seed) "$1" ;;
+    *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
