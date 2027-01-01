@@ -14,6 +14,11 @@ return [
     |
     */
 
+    // Lets the API trust the visitor addresses that the website sends.
+    'website' => [
+        'secret' => env('WEBSITE_SECRET'),
+    ],
+
     'mailgun' => [
         'domain' => env('MAILGUN_DOMAIN'),
         'secret' => env('MAILGUN_SECRET'),
