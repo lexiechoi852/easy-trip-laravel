@@ -21,19 +21,19 @@ class TripItemController extends Controller
     public function store(Request $request)
     {
         $validated = $this->validate($request, [
-            'overlap' => 'required|boolean',
-            'start' => 'required',
-            'end' => 'required',
-            'attractionId' => 'required',
+            'overlap' => 'boolean',
+            'start' => 'nullable|date|required_with:end',
+            'end' => 'nullable|date|after:start|required_with:start',
+            'attractionId' => 'required|integer|exists:attractions,id',
             'tripId' => 'required',
         ]);
 
         $trip = $request->user()->trips()->findOrFail($validated['tripId']);
 
         $trip_item = $trip->trip_items()->create([
-            'overlap' => $validated['overlap'],
-            'start' => $validated['start'],
-            'end' => $validated['end'],
+            'overlap' => $validated['overlap'] ?? false,
+            'start' => $validated['start'] ?? null,
+            'end' => $validated['end'] ?? null,
             'attraction_id' => $validated['attractionId'],
         ]);
 
@@ -54,8 +54,8 @@ class TripItemController extends Controller
     public function update(Request $request, string $id)
     {
         $validated = $this->validate($request, [
-            'start' => 'required',
-            'end' => 'required',
+            'start' => 'present|nullable|date|required_with:end',
+            'end' => 'present|nullable|date|after:start|required_with:start',
         ]);
 
         $trip_item = $request->user()->trip_items()->findOrFail($id);
@@ -78,9 +78,21 @@ class TripItemController extends Controller
         return new TripItemResource($trip_item);
     }
 
-    public function getForTrip(Request $request, string $trip_id) {
-        $trip_items = $request->user()->trips()->findOrFail($trip_id)->trip_items;
+    /**
+     * Every item of a trip. Items without a start are saved but not scheduled.
+     */
+    public function getAllForTrip(Request $request, string $trip_id) {
+        $trip = $request->user()->trips()->findOrFail($trip_id);
 
-        return TripItemResource::collection($trip_items);
+        return TripItemResource::collection($trip->trip_items()->with('attraction')->orderBy('id')->get());
+    }
+
+    /**
+     * Scheduled items only, for the website version that predates unscheduled items.
+     */
+    public function getForTrip(Request $request, string $trip_id) {
+        $trip = $request->user()->trips()->findOrFail($trip_id);
+
+        return TripItemResource::collection($trip->trip_items()->scheduled()->with('attraction')->orderBy('id')->get());
     }
 }

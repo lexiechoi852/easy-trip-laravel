@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Attraction;
-use App\Models\ScheduleItem;
 use App\Models\Trip;
 use App\Models\TripItem;
 use App\Models\User;
@@ -39,7 +38,7 @@ beforeEach(function () {
         'trip_id' => $this->trip->id,
     ]);
 
-    $this->scheduleItem = ScheduleItem::create([
+    $this->savedItem = TripItem::create([
         'attraction_id' => $this->attraction->id,
         'trip_id' => $this->trip->id,
     ]);
@@ -71,6 +70,7 @@ describe('another user', function () {
         $this->getJson(sprintf($path, $this->trip->id))->assertNotFound();
     })->with([
         '/api/trips/%d',
+        '/api/trips/%d/items',
         '/api/trip-items/trip/%d',
         '/api/schedule-items/trip/%d',
     ]);
@@ -94,8 +94,7 @@ describe('another user', function () {
             'tripId' => $this->trip->id,
         ])->assertNotFound();
 
-        expect($this->trip->trip_items()->count())->toBe(1)
-            ->and($this->trip->schedule_items()->count())->toBe(1);
+        expect($this->trip->trip_items()->count())->toBe(2);
     });
 
     it('cannot move a trip item', function () {
@@ -109,10 +108,10 @@ describe('another user', function () {
 
     it('cannot delete items', function () {
         $this->deleteJson("/api/trip-items/{$this->tripItem->id}")->assertNotFound();
-        $this->deleteJson("/api/schedule-items/{$this->scheduleItem->id}")->assertNotFound();
+        $this->deleteJson("/api/schedule-items/{$this->savedItem->id}")->assertNotFound();
 
         $this->assertModelExists($this->tripItem);
-        $this->assertModelExists($this->scheduleItem);
+        $this->assertModelExists($this->savedItem);
     });
 });
 
@@ -149,7 +148,7 @@ describe('the owner', function () {
             'tripId' => $this->trip->id,
         ])->assertCreated()->json('data.id');
         $this->deleteJson("/api/schedule-items/{$savedId}")->assertOk()->assertJsonPath('data.id', $savedId);
-        $this->assertDatabaseMissing('schedule_items', ['id' => $savedId]);
+        $this->assertDatabaseMissing('trip_items', ['id' => $savedId]);
     });
 });
 

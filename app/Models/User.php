@@ -54,9 +54,4 @@ class User extends Authenticatable
     {
         return $this->hasManyThrough(TripItem::class, Trip::class);
     }
-
-    public function schedule_items(): HasManyThrough
-    {
-        return $this->hasManyThrough(ScheduleItem::class, Trip::class);
-    }
 }
