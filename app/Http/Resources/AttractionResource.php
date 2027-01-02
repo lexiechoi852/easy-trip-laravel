@@ -28,6 +28,7 @@ class AttractionResource extends JsonResource
             'city' => $this->city,
             'postalCode' => $this->postal_code,
             'image' => $this->image,
+            'sourceUrl' => $this->source_url,
             'openingHours' => OpeningHourResource::collection($this->opening_hours)
         ];
     }

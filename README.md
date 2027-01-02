@@ -34,6 +34,42 @@ The API runs at http://localhost:8000/api. `--seed` adds six Toronto attractions
 
 If you use your own database, change the `DB_` settings in `.env`. You can leave `WEBSITE_SECRET` empty.
 
+## Import attractions
+
+This saves places from Wikidata, Wikipedia and Wikimedia Commons as drafts, which visitors do not see. It takes about 90 seconds.
+
+```bash
+php artisan attractions:import toronto
+```
+
+Then open http://localhost:8000/drafts to publish or reject each one. This page has no login, so it only exists when `APP_ENV` is `local`. You can also decide from the terminal, with one or more Wikidata IDs:
+
+```bash
+php artisan attractions:publish Q934422
+php artisan attractions:publish --reject Q12058971
+```
+
+Running the import again refreshes the drafts you have not decided on. It never changes a published attraction. Cities and kinds of place are listed in `config/destinations.php`.
+
+### Put approved places on the live site
+
+1. Save them to `database/data/attractions.json`:
+
+   ```bash
+   php artisan attractions:export
+   ```
+
+2. Look at what changed with `git diff`, then commit the file.
+3. Release as usual. The last step of `scripts/deploy.sh release` adds the places.
+
+To correct a place, edit the file and run `php artisan attractions:load`, which also updates your own database. The next release then updates the live site. Attractions that were entered by hand are never changed.
+
+A release never removes a place, because someone may have it in a trip. It names places that are live but no longer in the file.
+
+The descriptions in the file come from Wikipedia under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Each `source_url` is the article to credit.
+
+Wikimedia asks programs to say how to reach their owner. Set `WIKIMEDIA_USER_AGENT` to a name and a contact page or email before you run this regularly.
+
 ## Run the tests
 
 ```bash
@@ -81,7 +117,7 @@ Someone else's trip answers "not found" (404), the same as one that does not exi
 | --------------------------- | ----------------------------------------------------------------------------- |
 | `scripts/deploy.sh setup`   | Once: secrets, access, clean-up of old versions and a budget email            |
 | `scripts/deploy.sh link`    | Once: makes the secret that the website shares, and copies it for Vercel      |
-| `scripts/deploy.sh release` | Each time: builds the image, updates the tables and starts the new version    |
+| `scripts/deploy.sh release` | Each time: builds the image, updates the tables, starts the new version and adds approved places |
 | `scripts/deploy.sh seed`    | Once, for a new database: adds the starter attractions                        |
 
 `release` and `seed` read `DB_HOST`, `DB_DATABASE` and `DB_USERNAME` from your terminal. Passwords and keys live in Google Secret Manager.
