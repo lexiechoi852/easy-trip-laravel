@@ -79,6 +79,14 @@ describe('another user', function () {
         $this->getJson("/api/trips/user/{$this->owner->id}")->assertNotFound();
     });
 
+    it('cannot change or delete the trip', function () {
+        $this->patchJson("/api/trips/{$this->trip->id}", ['name' => 'Mine now'])->assertNotFound();
+        $this->deleteJson("/api/trips/{$this->trip->id}")->assertNotFound();
+
+        expect($this->trip->fresh()->name)->toBe('Owner trip')
+            ->and($this->trip->trip_items()->count())->toBe(2);
+    });
+
     it('cannot create a trip for the owner', function () {
         $this->postJson('/api/trips', [...$this->tripPayload, 'userId' => $this->owner->id])
             ->assertCreated();

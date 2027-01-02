@@ -8,24 +8,16 @@ use Illuminate\Http\Request;
 class TripItemController extends Controller
 {
     /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
-
-    /**
      * Store a newly created resource in storage.
      */
     public function store(Request $request)
     {
         $validated = $this->validate($request, [
             'overlap' => 'boolean',
-            'start' => 'nullable|date|required_with:end',
-            'end' => 'nullable|date|after:start|required_with:start',
+            'start' => 'nullable|required_with:end|' . self::DATE,
+            'end' => 'nullable|required_with:start|' . self::DATE . '|after:start',
             'attractionId' => 'required|integer|exists:attractions,id',
-            'tripId' => 'required',
+            'tripId' => 'required|integer',
         ]);
 
         $trip = $request->user()->trips()->findOrFail($validated['tripId']);
@@ -41,21 +33,13 @@ class TripItemController extends Controller
     }
 
     /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
-
-    /**
      * Update the specified resource in storage.
      */
     public function update(Request $request, string $id)
     {
         $validated = $this->validate($request, [
-            'start' => 'present|nullable|date|required_with:end',
-            'end' => 'present|nullable|date|after:start|required_with:start',
+            'start' => 'present|nullable|required_with:end|' . self::DATE,
+            'end' => 'present|nullable|required_with:start|' . self::DATE . '|after:start',
         ]);
 
         $trip_item = $request->user()->trip_items()->findOrFail($id);

@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\TripResource;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 
 class TripController extends Controller
 {
@@ -21,10 +23,10 @@ class TripController extends Controller
     public function store(Request $request)
     {
         $validated = $this->validate($request, [
-            'name' => 'required',
-            'city' => 'required',
-            'startDate' => 'required',
-            'endDate' => 'required',
+            'name' => 'required|string|max:255',
+            'city' => 'required|string|max:255',
+            'startDate' => 'required|' . self::DATE,
+            'endDate' => 'required|' . self::DATE . '|after_or_equal:startDate',
         ]);
 
         $trip = $request->user()->trips()->create([
@@ -46,19 +48,32 @@ class TripController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Changes only the fields that are sent. The dates go together, so they can be compared.
      */
     public function update(Request $request, string $id)
     {
-        //
+        $validated = $this->validate($request, [
+            'name' => 'required_without_all:city,startDate,endDate|string|max:255',
+            'city' => 'string|max:255',
+            'startDate' => 'required_with:endDate|' . self::DATE,
+            'endDate' => 'required_with:startDate|' . self::DATE . '|after_or_equal:startDate',
+        ]);
+
+        $trip = $request->user()->trips()->findOrFail($id);
+        $trip->update(Arr::mapWithKeys($validated, fn ($value, $field) => [Str::snake($field) => $value]));
+
+        return new TripResource($trip);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Remove the specified resource from storage. The database deletes its items too.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        //
+        $trip = $request->user()->trips()->findOrFail($id);
+        $trip->delete();
+
+        return new TripResource($trip);
     }
 
     public function getForUser(Request $request, string $user_id) {

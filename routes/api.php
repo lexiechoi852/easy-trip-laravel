@@ -23,10 +23,13 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
 
-Route::middleware('auth:sanctum')->group(function () {
+// Ids that the database cannot hold are "not found" instead of a server error.
+$ids = array_fill_keys(['id', 'trip', 'trip_item', 'schedule_item'], '[0-9]{1,18}');
+
+Route::middleware('auth:sanctum')->where($ids)->group(function () {
     Route::post('logout',  [UserController::class, 'logout']);
 
-    Route::apiResource('attractions', AttractionController::class);
+    Route::get('attractions', [AttractionController::class, 'index']);
 
     Route::apiResource('trips', TripController::class);
     
@@ -40,7 +43,7 @@ Route::middleware('auth:sanctum')->group(function () {
     
     Route::get('trip-items/trip/{id}', [TripItemController::class, 'getForTrip']);
     
-    Route::apiResource('trip-items', TripItemController::class);    
+    Route::apiResource('trip-items', TripItemController::class)->only(['store', 'update', 'destroy']);
 });
 
 Route::post('signup',  [UserController::class, 'store']);
