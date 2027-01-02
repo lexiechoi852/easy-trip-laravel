@@ -18,7 +18,7 @@ class ScheduleItemController extends Controller
     {
         $validated = $this->validate($request, [
             'attractionId' => 'required|integer|exists:attractions,id',
-            'tripId' => 'required',
+            'tripId' => 'required|integer',
         ]);
 
         $trip = $request->user()->trips()->findOrFail($validated['tripId']);
