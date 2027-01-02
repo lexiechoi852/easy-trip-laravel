@@ -3,7 +3,7 @@
 #
 #   scripts/deploy.sh setup    once: secrets, access, clean-up of old versions, budget email
 #   scripts/deploy.sh link     once: make the secret that the website uses, and copy it
-#   scripts/deploy.sh release  each time: build, migrate the database, start the new version
+#   scripts/deploy.sh release  each time: build, migrate the database, start the new version, add approved places
 #   scripts/deploy.sh seed     once, for a new database: add the starter attractions
 #
 # "setup" asks for the database password without showing it. "release" and "seed" read:
@@ -135,11 +135,14 @@ release() {
     [ -z "$(git status --porcelain)" ] || { echo "Commit your changes first."; exit 1; }
     gcloud secrets describe WEBSITE_SECRET >/dev/null 2>&1 || { echo "Run scripts/deploy.sh link first."; exit 1; }
     image="$REPOSITORY/laravel:$(git rev-parse --short HEAD)"
+    places=$(grep -c '"wikidata_id"' database/data/attractions.json 2>/dev/null || true)
+    places=${places:-0}
 
     confirm "This will:
   1. build $image
   2. update the tables in $DB_DATABASE on $DB_HOST
-  3. start the API for anyone on the internet, with no copies when idle and at most $MAX_COPIES"
+  3. start the API for anyone on the internet, with no copies when idle and at most $MAX_COPIES
+  4. add or update the $places approved places in database/data/attractions.json"
 
     gcloud builds submit --tag="$image" .
     run_job laravel-migrate "$image" artisan,migrate,--force
@@ -151,6 +154,9 @@ release() {
     status=$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' "$url/api/attractions")
     [ "$status" = 401 ] || { echo "Expected the API to ask for a login (401) but got $status."; exit 1; }
     echo "The API is running at $url/api"
+
+    # Last, so that the running version already credits the places it shows.
+    run_job laravel-attractions "$image" artisan,attractions:load
 }
 
 seed() {

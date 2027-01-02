@@ -22,7 +22,9 @@ class Attraction extends Model
         'address',
         'city',
         'postal_code',
-        'image'
+        'image',
+        'source_url',
+        'wikidata_id'
     ];
 
     protected $casts = [ 'latitude' => 'float', 'longitude' => 'float' ];

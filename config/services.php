@@ -19,6 +19,11 @@ return [
         'secret' => env('WEBSITE_SECRET'),
     ],
 
+    // Wikimedia asks programs to name themselves and say how to reach their owner.
+    'wikimedia' => [
+        'user_agent' => env('WIKIMEDIA_USER_AGENT', 'TripPlannerImport/1.0'),
+    ],
+
     'mailgun' => [
         'domain' => env('MAILGUN_DOMAIN'),
         'secret' => env('MAILGUN_SECRET'),
